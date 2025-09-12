@@ -1,7 +1,7 @@
 # app.py
 import re
 import time
-from datetime import timedelta, timezone
+from datetime import date, timedelta, timezone
 
 import numpy as np
 import pandas as pd
