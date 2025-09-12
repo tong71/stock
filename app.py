@@ -182,7 +182,7 @@ def plot_candle_with_vwap(df: pd.DataFrame, support_levels, resistance_levels, t
         xaxis_rangeslider_visible=False,
         hovermode="x unified",
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-        margin=dict(l=10, r=10, t=40, b=10),
+        margin=dict(l=10, r=10, t=90, b=10),
         yaxis=dict(title="Price"),
         yaxis2=dict(title="Volume", overlaying="y", side="right", showgrid=False)
     )
@@ -210,7 +210,18 @@ def plot_volume_profile(vp_df: pd.DataFrame, last_price: float):
 with st.sidebar:
     st.header("查詢設定")
     user_input = st.text_input("輸入台股代號（例：2330 或 2330.TW / 6488.TWO）", value="3313")
-    period = st.selectbox("歷史區間", ["6mo", "1y", "2y"], index=1)
+
+    mode = st.radio("歷史資料來源", ["預設區間", "自訂日期"], horizontal=True, index=0)
+    if mode == "預設區間":
+        period = st.selectbox("預設區間", ["6mo", "1y", "2y"], index=1)
+        start_date, end_date = None, None
+    else:
+        today = date.today()
+        default_start = today - timedelta(days=365)
+        start_date = st.date_input("開始日期", value=default_start)
+        end_date   = st.date_input("結束日期",  value=today)
+        period = None  # 不用 period
+
     bins = st.slider("籌碼分布（價位分箱數）", min_value=20, max_value=80, value=40, step=5)
     use_intraday = st.checkbox("加載近5日 30分K（較即時）", value=True)
     refresh = st.button("手動更新")
@@ -228,7 +239,13 @@ col1, col2 = st.columns([3, 1], gap="large")
 
 try:
     # 日資料
-    df_day = load_ohlcv(ticker, period=period, interval="1d")
+    if mode == "預設區間":
+        df_day = load_ohlcv(ticker, period=period, interval="1d")
+    else:
+        # yfinance: end 是「不含此日」的右開區間，+1 天避免少一天
+        end_plus = (pd.to_datetime(end_date) + pd.Timedelta(days=1)).date()
+        raw = yf.download(ticker, start=start_date, end=end_plus, interval="1d", progress=False)
+        df_day = _normalize_ohlcv_columns(raw)
     if df_day.empty:
         st.error("抓不到標準 OHLCV 日資料（可能來源為多層欄或欄名不一致）。請確認代號或稍後再試。")
         st.stop()
